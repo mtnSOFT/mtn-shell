@@ -72,7 +72,10 @@ A `.ansible_vault_pass.txt` left over from older versions in `~/.mtn` is no long
 
 Everything after `--` is passed to `podman run`.
 
-unlock the bitwarden cli with `. bw-login` after entering the shell by `mtn`; ansible then reads the vault password from Bitwarden on demand
+Ansible reads the vault password from Bitwarden on demand (`ANSIBLE_VAULT_PASSWORD_FILE` points to `ansible-vault-pass`).
+If the Bitwarden CLI is locked, the first ansible run asks for the master password; the session key is then cached in
+`$XDG_RUNTIME_DIR/mtn` on the host (tmpfs, gone after logout/reboot), so all `mtn` shells stay unlocked until then.
+`. bw-login` unlocks up front and exports `BW_SESSION` for direct `bw` use; `bw lock` ends the session.
 
 ## Tools
 

@@ -19,7 +19,7 @@ BASH
 # Helper to show lock status based on BW_SESSION
 cat >> /etc/bash.bashrc <<'BASH'
 __mtn_lock_status() {
-  if [ -n "${BW_SESSION:-}" ]; then
+  if [ -n "${BW_SESSION:-}" ] || [ -s /run/mtn/bw-session ]; then
     printf " \001\e[0;32m\002●\001\e[0m\002"  # Green dot
   else
     printf " \001\e[0;31m\002●\001\e[0m\002"  # Red dot
@@ -40,6 +40,14 @@ BASH
 # user is shown in bold white, path in bright yellow; no cyan used
 cat >> /etc/bash.bashrc <<'BASH'
 export PS1='\[\e[1;93m\]M\[\e[1;34m\]T\[\e[1;93m\]N\[\e[0m\]$(__mtn_lock_status)$(__mtn_ssh_agent_status)$(__mtn_git_branch) \[\e[1;34m\]\w\[\e[0m\]\$ '
+BASH
+
+# Reuse a Bitwarden session unlocked in another mtn shell (cached by bw-login)
+cat >> /etc/bash.bashrc <<'BASH'
+if [ -z "${BW_SESSION:-}" ] && [ -r /run/mtn/bw-session ]; then
+  BW_SESSION=$(cat /run/mtn/bw-session)
+  export BW_SESSION
+fi
 BASH
 
 cat >> /etc/bash.bashrc <<'BASH'

@@ -1,0 +1,48 @@
+#!/bin/bash
+# Print a valid Bitwarden CLI session key on stdout.
+#
+# Order: $BW_SESSION, the session cached in /run/mtn/bw-session (host:
+# $XDG_RUNTIME_DIR/mtn, tmpfs, cleared on logout/reboot), otherwise ask for the
+# master password on the terminal, unlock and cache the new session.
+# Prompts go to /dev/tty, so it also works when stdout is captured (ansible).
+set -euo pipefail
+
+cache=/run/mtn/bw-session
+
+valid() {
+  [ -n "$1" ] && BW_SESSION="$1" bw unlock --check >/dev/null 2>&1
+}
+
+if valid "${BW_SESSION:-}"; then
+  printf '%s\n' "$BW_SESSION"
+  exit 0
+fi
+
+if [ -r "$cache" ]; then
+  session=$(cat "$cache")
+  if valid "$session"; then
+    printf '%s\n' "$session"
+    exit 0
+  fi
+fi
+
+if ! { : >/dev/tty; } 2>/dev/null; then
+  echo "bw-session: Bitwarden is locked and no terminal to ask for the master password" >&2
+  exit 1
+fi
+
+printf 'Bitwarden master password: ' >/dev/tty
+IFS= read -rs BW_PASSWORD </dev/tty
+printf '\n' >/dev/tty
+export BW_PASSWORD
+
+if ! session=$(bw unlock --raw --passwordenv BW_PASSWORD) || [ -z "$session" ]; then
+  echo "bw-session: unlock failed (logged in? check 'bw status')" >&2
+  exit 1
+fi
+unset BW_PASSWORD
+
+if [ -d "${cache%/*}" ] && [ -w "${cache%/*}" ]; then
+  (umask 077 && printf '%s' "$session" >"$cache")
+fi
+printf '%s\n' "$session"

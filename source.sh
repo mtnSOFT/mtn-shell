@@ -47,6 +47,10 @@ mtn() {
   mkdir -p ~/.mtn
   systemctl --user start podman.socket
 
+  # Bitwarden CLI session cache in tmpfs, shared by all mtn shells until logout
+  local bw_cache_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/mtn"
+  (umask 077 && mkdir -p "$bw_cache_dir")
+
   # Bitwarden desktop SSH agent on the host (native, flatpak, snap)
   local bw_sock=""
   local bw_args=()
@@ -73,6 +77,7 @@ mtn() {
     -v /dev/bus/usb:/dev/bus/usb \
     -v ~/.config/nvim:/home/mtn-admin/.config/nvim \
     -v ~/git:/home/mtn-admin/git \
+    -v "$bw_cache_dir":/run/mtn \
     --cap-add=NET_RAW \
     --network=host \
     --tmpfs /tmp \
